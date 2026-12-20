@@ -6,6 +6,7 @@ members = [
 ]
 
 [workspace.dependencies]
+radix_trie = "0.3"
 eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu", "accesskit", "clipboard", "links", "default_fonts", "system_fonts", "wayland", "x11"] }
 egui = { version = "0.37", default-features = false, features = ["monochrome_emoji_fonts"] }
 egui_extras = "0.37"
@@ -40,8 +41,6 @@ zip = "8.6.0"
 md5 = "0.8.0"
 png = "0.18.1"
 parking_lot = "0.12"
-winresource = "0.1.31"
-winit-test = "0.2.0"
 
 
 [package]
@@ -59,6 +58,7 @@ winresource = "0.1"
 steel_core = { version = "*", path = "./crates/steel_core" }
 glass = { git = "https://github.com/TicClick/steel", optional = true }
 
+radix_trie = { workspace = true }
 eframe = { workspace = true }
 egui = { workspace = true }
 egui_extras = { workspace = true }
@@ -92,9 +92,7 @@ parking_lot = { workspace = true }
 puffin = { git = "https://github.com/EmbarkStudios/puffin", optional = true, features = ["serialization"], rev = "39c8970abd6a95871bcaf0d3581c494885f2edd5"}
 puffin_egui = { git = "https://github.com/EmbarkStudios/puffin", optional = true, rev = "39c8970abd6a95871bcaf0d3581c494885f2edd5"}
 
-winresource = { workspace = true }
 serde_json = { workspace = true }
-winit-test = { workspace = true }
 
 rosu-v2 = { git = "https://github.com/MaxOhn/rosu-v2.git", rev = "8a0cfe6fd649e6dc06545c91a3fcc83ba16d8734", features = ["serialize"] }
 tokio-tungstenite = { version = "0.29.0", features = ["native-tls"] }

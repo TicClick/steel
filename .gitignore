@@ -1,4 +1,6 @@
 .vscode
+
+.cargo
 target
 
 settings.yaml

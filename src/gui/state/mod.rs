@@ -10,6 +10,7 @@ use steel_core::string_utils::UsernameString;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::core::settings::Settings;
+use crate::gui::chat::username_autocomplete::UsernameCache;
 use crate::gui::HIGHLIGHTS_TAB_NAME;
 
 use super::HIGHLIGHTS_SEPARATOR;
@@ -53,6 +54,8 @@ pub struct UIState {
     pub report_dialog: Option<ReportDialogState>,
 
     pub own_username: Option<String>,
+
+    pub username_cache: UsernameCache,
 }
 
 impl UIState {
@@ -85,6 +88,8 @@ impl UIState {
             report_dialog: None,
 
             own_username: None,
+
+            username_cache: UsernameCache::default(),
         }
     }
 
@@ -94,6 +99,10 @@ impl UIState {
 
     pub fn chats_mut(&mut self) -> &mut Vec<Chat> {
         &mut self.chats
+    }
+
+    fn index_username(&mut self, message: &Message) {
+        self.username_cache.add(message);
     }
 
     pub fn name_to_chat(&self, name: &str) -> Option<usize> {
@@ -245,6 +254,7 @@ impl UIState {
                 should_rename_chat = true;
             }
             chat.push(message.clone(), is_tab_active);
+            self.index_username(&message);
         }
 
         if should_rename_chat {
@@ -282,6 +292,10 @@ impl UIState {
         let mut highlight_copies;
         let last_inserted;
         {
+            for message in &messages {
+                self.index_username(message);
+            }
+
             let Some(chat) = self.find_chat_mut(&normalized) else {
                 return;
             };
@@ -336,6 +350,11 @@ impl UIState {
         }
 
         let inserted = messages.len();
+
+        for message in &messages {
+            self.index_username(message);
+        }
+
         let Some(chat) = self.find_chat_mut(&normalized) else {
             return 0;
         };
