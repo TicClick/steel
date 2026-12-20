@@ -16,6 +16,7 @@ use crate::gui::widgets::chat::shadow::InnerShadow;
 use crate::gui::{CENTRAL_PANEL_INNER_MARGIN_X, CENTRAL_PANEL_INNER_MARGIN_Y};
 
 use super::filter::ChatFilter;
+use super::username_autocomplete::UsernameAutocomplete;
 use crate::gui::command::{self, CommandHelper};
 
 const MAX_MESSAGE_LENGTH: usize = 450;
@@ -78,6 +79,8 @@ pub struct ChatView {
 
     filter: ChatFilter,
 
+    username_autocomplete: UsernameAutocomplete,
+
     user_context_menu_open: bool,
     history_request_pending: Option<std::time::Instant>,
 
@@ -97,6 +100,7 @@ impl ChatView {
             cached_row_heights: Vec::default(),
             command_helper: CommandHelper::default(),
             filter: ChatFilter::new(),
+            username_autocomplete: UsernameAutocomplete::default(),
             user_context_menu_open: false,
             history_request_pending: None,
             pending_scroll_adjustment: 0,
@@ -131,6 +135,12 @@ impl ChatView {
 
                     let mut text_field = egui::TextEdit::singleline(&mut self.chat_input)
                         .char_limit(MAX_MESSAGE_LENGTH)
+                        .event_filter(egui::EventFilter {
+                            tab: true,
+                            vertical_arrows: true,
+                            horizontal_arrows: true,
+                            escape: false,
+                        })
                         .id_source(text_field_id)
                         .hint_text("new message");
                     if message_length_exceeded {
@@ -147,10 +157,22 @@ impl ChatView {
                     self.response_widget_id = Some(response.id);
                     ui.add_space(2.);
 
+                    let enter_applied = self.username_autocomplete.poll(
+                        ctx,
+                        &state.username_cache,
+                        &mut self.chat_input,
+                        &response.id,
+                        response.has_focus(),
+                    );
+                    if enter_applied {
+                        response.request_focus();
+                    }
+
                     // Check if filter input fields have focus to avoid intercepting Enter
                     let filter_has_focus = self.filter.has_focus(ctx, chat);
 
-                    if response.lost_focus()
+                    if !enter_applied
+                        && response.lost_focus()
                         && ui.input(|i| i.key_pressed(egui::Key::Enter))
                         && !filter_has_focus
                         && !{
@@ -283,6 +305,14 @@ impl ChatView {
                 ),
             )
             .show(ui, |ui| {
+                let username_autocomplete_window_id = self.egui_id("username-autocomplete");
+                self.username_autocomplete.show_popup(
+                    ui,
+                    ctx,
+                    &mut self.chat_input,
+                    username_autocomplete_window_id,
+                );
+
                 if self
                     .command_helper
                     .has_applicable_commands(&self.chat_input)

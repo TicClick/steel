@@ -6,6 +6,7 @@ members = [
 ]
 
 [workspace.dependencies]
+radix_trie = "0.3"
 eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu", "accesskit", "clipboard", "links", "default_fonts", "system_fonts", "wayland", "x11"] }
 egui = { version = "0.37", default-features = false, features = ["monochrome_emoji_fonts"] }
 egui_extras = "0.37"
@@ -57,6 +58,7 @@ winresource = "0.1"
 steel_core = { version = "*", path = "./crates/steel_core" }
 glass = { git = "https://github.com/TicClick/steel", optional = true }
 
+radix_trie = { workspace = true }
 eframe = { workspace = true }
 egui = { workspace = true }
 egui_extras = { workspace = true }

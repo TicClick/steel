@@ -146,7 +146,7 @@ impl Command for JoinChannel {
         let target = if args[0].is_channel() {
             args[0].to_owned()
         } else {
-            format!("#{}", &args[0])
+            format!("#{}", args[0])
         };
         core_client.chat_opened(&target, target.chat_type());
     }
