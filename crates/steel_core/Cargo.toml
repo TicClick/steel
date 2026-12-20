@@ -13,9 +13,6 @@ serde = { workspace = true, features = ["derive"] }
 serde_yaml = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }
-simplelog = { workspace = true }
 log = { workspace = true }
-log-panics ={ workspace = true }
-time = { workspace = true }
 percent-encoding = { workspace = true }
 ureq = { workspace = true }
