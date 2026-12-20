@@ -54,6 +54,7 @@ pub struct Application {
     ui_context: crate::SharedUIContext,
     pub app_queue: UnboundedSender<AppMessageIn>,
     reconnect_generation: u64,
+    exit_code: i32,
 }
 
 impl Application {
@@ -71,6 +72,7 @@ impl Application {
             ui_context,
             app_queue,
             reconnect_generation: 0,
+            exit_code: 0,
         }
     }
 
@@ -85,19 +87,25 @@ impl Application {
         }
     }
 
-    pub fn run(&mut self) {
+    pub fn run(&mut self) -> i32 {
         while let Some(event) = self.events.blocking_recv() {
             match event {
-                AppMessageIn::UI(cmd) => self.handle_ui_command(cmd),
+                AppMessageIn::UI(cmd) => {
+                    if self.handle_ui_command(cmd) {
+                        break;
+                    }
+                }
                 AppMessageIn::Chat(evt) => self.handle_chat_event(evt),
                 AppMessageIn::HTTP(evt) => self.handle_http_event(evt),
                 AppMessageIn::Update(evt) => self.handle_update_event(evt),
                 AppMessageIn::System(evt) => self.handle_system_event(evt),
             }
         }
+        self.exit_code
     }
 
-    fn handle_ui_command(&mut self, cmd: UICommand) {
+    fn handle_ui_command(&mut self, cmd: UICommand) -> bool {
+        let mut should_exit = false;
         match cmd {
             UICommand::ConnectRequested => {
                 self.reconnect_generation += 1;
@@ -113,7 +121,18 @@ impl Application {
                     self.ui_push_backend_error(Box::new(e), false);
                 }
             }
-            UICommand::ExitRequested(return_code) => std::process::exit(return_code),
+            UICommand::ExitRequested(return_code) => {
+                self.disconnect();
+                if let Some(updater) = self.updater.take() {
+                    updater.stop();
+                }
+                if let Some(chat_logger) = &self.chat_logger {
+                    chat_logger.shutdown();
+                }
+                self.ui_send_or_log(UIMessageIn::Shutdown);
+                self.exit_code = return_code;
+                should_exit = true;
+            }
             UICommand::ChatOpened(target, chat_type) => {
                 self.ui_handle_chat_opened(&target, chat_type);
             }
@@ -230,6 +249,7 @@ impl Application {
                 self.ui_push_backend_error(error, is_fatal);
             }
         }
+        should_exit
     }
 
     fn handle_chat_event(&mut self, evt: ChatEvent) {

@@ -98,7 +98,7 @@ pub fn run_app(
     original_exe_path: Option<std::path::PathBuf>,
     ui_context: SharedUIContext,
     #[cfg(feature = "puffin")] profile_output: Option<std::path::PathBuf>,
-) -> std::thread::JoinHandle<()> {
+) -> i32 {
     let mut app = app::Application::new(ui_queue_in, std::sync::Arc::clone(&ui_context));
     let settings = match app.initialize() {
         Ok(()) => app.current_settings().to_owned(),
@@ -112,9 +112,8 @@ pub fn run_app(
     app.ui_handle_glass_settings_requested();
 
     let app_queue = app.app_queue.clone();
-    let app_thread = std::thread::spawn(move || {
-        app.run();
-    });
+    let exit_app_queue = app.app_queue.clone();
+    let app_thread = std::thread::spawn(move || app.run());
 
     let native_options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default().with_icon(std::sync::Arc::new(
@@ -124,7 +123,7 @@ pub fn run_app(
         renderer: select_renderer(settings.application.renderer),
         ..Default::default()
     };
-    eframe::run_native(
+    let run_result = eframe::run_native(
         &format!("steel v{VERSION}"),
         native_options,
         Box::new(move |cc| {
@@ -139,8 +138,12 @@ pub fn run_app(
                 profile_output,
             )))
         }),
-    )
-    .expect("failed to set up the app window");
-
-    app_thread
+    );
+    if let Err(e) = run_result {
+        log::error!("eframe::run_native failed: {e:?}");
+    }
+    let _ = exit_app_queue.send(steel_core::ipc::server::AppMessageIn::UI(
+        steel_core::ipc::server::UICommand::ExitRequested(0),
+    ));
+    app_thread.join().unwrap_or(1)
 }

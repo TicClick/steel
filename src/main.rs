@@ -20,14 +20,12 @@ fn main() {
     setup_logging();
 
     let (ui_queue_in, ui_queue_out) = unbounded_channel();
-    let app_thread = run_app(
+    std::process::exit(run_app(
         ui_queue_in,
         ui_queue_out,
         original_exe_path,
         steel::SharedUIContext::default(),
         #[cfg(feature = "puffin")]
         None,
-    );
-
-    app_thread.join().unwrap();
+    ));
 }

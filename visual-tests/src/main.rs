@@ -215,13 +215,12 @@ pub fn main() {
         .bench_duration
         .map(|_| std::path::PathBuf::from(&args.output));
 
-    let app_thread = run_app(
+    std::process::exit(run_app(
         ui_queue_in,
         ui_queue_out,
         std::env::current_exe().ok(),
         ui_context,
         #[cfg(feature = "puffin")]
         profile_output,
-    );
-    app_thread.join().unwrap();
+    ));
 }
