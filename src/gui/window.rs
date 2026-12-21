@@ -411,6 +411,14 @@ impl ApplicationWindow {
                 ctx.request_repaint();
             }
 
+            UIMessageIn::UserSilenced { user_ids } => {
+                let silenced = std::collections::HashSet::from_iter(user_ids);
+                for chat in s.chats_mut() {
+                    chat.mark_silenced(&silenced);
+                }
+                ctx.request_repaint();
+            }
+
             UIMessageIn::NewServerMessageReceived(text) => {
                 let message = Message::new_system(&text);
                 s.push_chat_message(SERVER_TAB_NAME, message, ctx);

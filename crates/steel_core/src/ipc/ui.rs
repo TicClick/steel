@@ -43,6 +43,9 @@ pub enum UIMessageIn {
     ChatClosed(String),
     ChatCleared(String),
     ChatModeratorAdded(String),
+    UserSilenced {
+        user_ids: Vec<u32>,
+    },
     UIUserMentionRequested(String),
     UsageWindowRequested,
     ChatFilterRequested,

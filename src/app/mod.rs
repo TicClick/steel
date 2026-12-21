@@ -276,6 +276,9 @@ impl Application {
                 self.handle_channel_join(channel, chat_type);
             }
             ChatEvent::ModeratorAdded(username) => self.handle_chat_moderator_added(username),
+            ChatEvent::UserSilenced(user_ids) => {
+                self.ui_send_or_log(UIMessageIn::UserSilenced { user_ids })
+            }
             ChatEvent::OwnUsernameDetected(username) => {
                 self.state.own_username = Some(username.clone());
                 self.ui_send_or_log(UIMessageIn::OwnUsernameChanged(username));

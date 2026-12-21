@@ -42,6 +42,8 @@ pub struct Message {
     pub chunks: Option<Vec<MessageChunk>>,
     pub id: Option<MessageSeq>,
     pub is_highlight: bool,
+    pub user_id: Option<u32>,
+    pub is_silenced: bool,
 
     pub original_chat: Option<String>,
 }
@@ -98,6 +100,8 @@ impl Message {
             chunks: None,
             id: None,
             is_highlight: false,
+            user_id: None,
+            is_silenced: false,
 
             original_chat: None,
         };
@@ -108,6 +112,16 @@ impl Message {
     pub fn with_time(mut self, dt: chrono::DateTime<chrono::Local>) -> Self {
         self.time = dt;
         self.time_formatted = dt.format(crate::DEFAULT_TIME_FORMAT).to_string();
+        self
+    }
+
+    pub fn with_user_id(mut self, user_id: u32) -> Self {
+        self.user_id = Some(user_id);
+        self
+    }
+
+    pub fn with_is_silenced(mut self, is_silenced: bool) -> Self {
+        self.is_silenced = is_silenced;
         self
     }
 
@@ -277,6 +291,14 @@ impl Chat {
 
     pub fn set_state(&mut self, state: ChatState) {
         self.state = state;
+    }
+
+    pub fn mark_silenced(&mut self, user_ids: &HashSet<u32>) {
+        for message in self.messages.iter_mut() {
+            if !message.is_silenced && message.user_id.is_some_and(|id| user_ids.contains(&id)) {
+                message.is_silenced = true;
+            }
+        }
     }
 
     pub fn tab_state(&self) -> TabState {

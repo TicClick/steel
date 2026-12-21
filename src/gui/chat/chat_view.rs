@@ -464,6 +464,11 @@ impl ChatView {
                                             message_styles.push(TextStyle::Italics);
                                         }
 
+                                        if message.is_silenced {
+                                            username_styles.push(TextStyle::Strikethrough);
+                                            message_styles.push(TextStyle::Strikethrough);
+                                        }
+
                                         let search_result_color = self.filter.get_highlight_color(
                                             chat.seq_of(message_idx),
                                             state.settings.ui.colours(),

@@ -4,8 +4,10 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use parking_lot::RwLock;
 use rosu_v2::{
-    model::chat::{ChatChannel, ChatChannelId, ChatChannelMessage, ChatMessageId},
-    prelude::{Token, User},
+    model::chat::{
+        ChatChannel, ChatChannelId, ChatChannelMessage, ChatMessageId, SilenceHistoryFilter,
+    },
+    prelude::{Token, User, UserSilence},
     request::UserId,
     Osu,
 };
@@ -33,6 +35,7 @@ struct MessageRange {
 #[derive(Clone, Default)]
 pub struct MessageRangeTracker {
     ranges: Arc<RwLock<HashMap<ChatChannelId, MessageRange>>>,
+    global_last_seen: Arc<RwLock<ChatMessageId>>,
 }
 
 impl MessageRangeTracker {
@@ -55,7 +58,14 @@ impl MessageRangeTracker {
                 });
             }
         }
+        self.set_global_last_seen(message_id);
     }
+
+    fn set_global_last_seen(&self, message_id: ChatMessageId) {
+        let mut guard = self.global_last_seen.write();
+        *guard = (*guard).max(message_id);
+    }
+
     pub fn anchor(&self, channel_id: ChatChannelId, message_id: ChatMessageId) {
         self.ranges
             .write()
@@ -64,6 +74,8 @@ impl MessageRangeTracker {
                 first_ingested: None,
                 last_seen: message_id,
             });
+        
+        self.set_global_last_seen(message_id);
     }
 
     pub fn first_ingested(&self, channel_id: ChatChannelId) -> Option<ChatMessageId> {
@@ -86,6 +98,10 @@ impl MessageRangeTracker {
             .iter()
             .map(|(channel_id, range)| (*channel_id, range.last_seen))
             .collect()
+    }
+
+    pub fn global_last_seen(&self) -> ChatMessageId {
+        *self.global_last_seen.read()
     }
 }
 
@@ -112,6 +128,8 @@ struct ClientInner {
 
     own_user_id: RwLock<Option<u32>>,
     own_username: RwLock<Option<String>>,
+
+    silenced_users: RwLock<std::collections::HashSet<u32>>,
 }
 
 impl Client {
@@ -144,6 +162,7 @@ impl Client {
                 shutdown_tx,
                 own_user_id: RwLock::new(None),
                 own_username: RwLock::new(None),
+                silenced_users: RwLock::new(std::collections::HashSet::new()),
             }),
         };
 
@@ -491,9 +510,33 @@ impl Client {
         &self.inner.message_ranges
     }
 
-    pub async fn chat_keepalive(&self) -> Result<(), rosu_v2::error::OsuError> {
-        self.inner.api.read().await.chat_keepalive().await?;
-        Ok(())
+    pub fn is_silenced(&self, user_id: u32) -> bool {
+        self.inner.silenced_users.read().contains(&user_id)
+    }
+
+    pub fn record_silences(&self, silences: Vec<UserSilence>) -> Vec<u32> {
+        let mut set = self.inner.silenced_users.write();
+        let mut new_ids = Vec::new();
+        for silence in silences {
+            if set.insert(silence.user_id) {
+                new_ids.push(silence.user_id);
+            }
+        }
+        new_ids
+    }
+
+    pub async fn chat_keepalive(&self) -> Result<Vec<u32>, rosu_v2::error::OsuError> {
+        let history = self
+            .inner
+            .api
+            .read()
+            .await
+            .chat_keepalive()
+            .silence_history_since(SilenceHistoryFilter::SinceMessageId(
+                self.inner.message_ranges.global_last_seen(),
+            ))
+            .await?;
+        Ok(self.record_silences(history.silences))
     }
 
     pub async fn get_access_token(&self) -> Option<String> {
