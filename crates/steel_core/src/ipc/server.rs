@@ -106,6 +106,7 @@ pub enum ChatEvent {
     },
     ChannelJoined(String, ChatType),
     ModeratorAdded(String),
+    UserSilenced(Vec<u32>),
     OwnUsernameDetected(String),
 }
 

@@ -30,7 +30,11 @@ pub fn resolve_username(client: &Client, message: &ChatChannelMessage) -> String
     }
 }
 
-pub fn convert_message(message: &ChatChannelMessage, username: &str) -> steel_core::chat::Message {
+pub fn convert_message(
+    client: &Client,
+    message: &ChatChannelMessage,
+    username: &str,
+) -> steel_core::chat::Message {
     let timestamp = chrono::DateTime::from_timestamp(
         message.timestamp.unix_timestamp(),
         message.timestamp.nanosecond(),
@@ -44,7 +48,10 @@ pub fn convert_message(message: &ChatChannelMessage, username: &str) -> steel_co
             false => MessageType::Text,
         };
 
-    steel_core::chat::Message::new(username, &message.content, message_type).with_time(timestamp)
+    steel_core::chat::Message::new(username, &message.content, message_type)
+        .with_time(timestamp)
+        .with_user_id(message.sender_id)
+        .with_is_silenced(client.is_silenced(message.sender_id))
 }
 
 fn ingest_message_batch(
@@ -63,7 +70,7 @@ fn ingest_message_batch(
     }
     messages
         .iter()
-        .map(|message| convert_message(message, &resolve_username(client, message)))
+        .map(|message| convert_message(client, message, &resolve_username(client, message)))
         .collect()
 }
 

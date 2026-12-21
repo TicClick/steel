@@ -3,7 +3,7 @@ use rosu_v2::model::chat::ChannelType;
 
 use steel_core::{
     chat::{ChatType, ConnectionStatus},
-    ipc::server::{AppMessageIn, ConnectionDetails},
+    ipc::server::{AppMessageIn, ChatEvent, ConnectionDetails},
 };
 use tokio::sync::mpsc::UnboundedSender;
 use tokio_tungstenite::{
@@ -92,6 +92,18 @@ async fn fetch_initial_data(
     (own_username, own_user_id)
 }
 
+async fn run_keepalive(tx: &UnboundedSender<AppMessageIn>, client: &Client) {
+    match client.chat_keepalive().await {
+        Ok(silences) => {
+            if !silences.is_empty() {
+                tx.send(AppMessageIn::Chat(ChatEvent::UserSilenced(silences)))
+                    .unwrap_or_else(|e| log::error!("Failed to send silences: {e}"));
+            }
+        }
+        Err(e) => log::error!("Failed to send keepalive: {e}"),
+    }
+}
+
 pub(super) async fn run_session(
     mut ws: WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>,
     tx: &UnboundedSender<AppMessageIn>,
@@ -100,6 +112,7 @@ pub(super) async fn run_session(
     refresh_attempted: &mut bool,
 ) -> SessionEnd {
     let mut shutdown_interval = tokio::time::interval(std::time::Duration::from_millis(100));
+    let mut keepalive_interval = tokio::time::interval(std::time::Duration::from_secs(30));
 
     loop {
         if client.is_shutdown_requested() {
@@ -113,6 +126,10 @@ pub(super) async fn run_session(
         tokio::select! {
             _ = shutdown_interval.tick() => {
                 continue;
+            }
+
+            _ = keepalive_interval.tick() => {
+                run_keepalive(tx, client).await;
             }
 
             msg_result = ws.next() => {
@@ -176,9 +193,7 @@ pub(super) async fn run_session(
                                     ))
                                         .unwrap_or_else(|e| log::error!("Failed to send connection details: {e}"));
 
-                                    if let Err(e) = client.chat_keepalive().await {
-                                        log::error!("Failed to send initial keepalive: {e}")
-                                    }
+                                    run_keepalive(tx, client).await;
 
                                     backfill_missed_messages(tx, client).await;
                                 }
@@ -192,9 +207,7 @@ pub(super) async fn run_session(
                         }
 
                         Message::Ping(_) => {
-                            if let Err(e) = client.chat_keepalive().await {
-                                log::error!("Failed to send keepalive in response to ping: {e}")
-                            }
+                            run_keepalive(tx, client).await;
                         }
 
                         Message::Pong(_) => {}
@@ -275,7 +288,7 @@ async fn handle_text_message(
                                 }
                             };
 
-                            let msg = convert_message(&message, &username);
+                            let msg = convert_message(client, &message, &username);
 
                             tx.send(AppMessageIn::chat_message_received(target, msg))
                                 .unwrap_or_else(|e| log::error!("Failed to send message: {e}"));

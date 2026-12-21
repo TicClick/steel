@@ -357,6 +357,8 @@ mod tests {
             chunks: None,
             id: None,
             is_highlight: false,
+            user_id: None,
+            is_silenced: false,
             original_chat: None,
         };
         m.parse_for_links();

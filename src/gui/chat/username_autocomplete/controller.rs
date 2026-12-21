@@ -1,5 +1,5 @@
 use super::cache::UsernameCache;
-use super::word::{completion_suffix, complete_word, has_at, word_at_cursor, word_is_complete};
+use super::word::{complete_word, completion_suffix, has_at, word_at_cursor, word_is_complete};
 use eframe::egui;
 
 #[derive(Default)]
@@ -55,11 +55,7 @@ impl UsernameAutocomplete {
         self.selection = 0;
     }
 
-    fn cursor_char_idx(
-        ctx: &egui::Context,
-        input: &str,
-        text_field_id: &egui::Id,
-    ) -> usize {
+    fn cursor_char_idx(ctx: &egui::Context, input: &str, text_field_id: &egui::Id) -> usize {
         egui::TextEdit::load_state(ctx, *text_field_id)
             .and_then(|state| state.cursor.char_range())
             .map_or(input.chars().count(), |cc| {
